@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puzzle Quest</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #161616;
+    color: #fff;
+    font-family: 'Roboto', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  #screen-title, #screen-game, #screen-gameover {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 600px;
+    padding: 20px;
+  }
+  .active { display: flex !important; }
+
+  /* ── Title Screen ── */
+  #screen-title h1 {
+    font-size: 3rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #74c0fc, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  #screen-title p {
+    color: #aaa;
+    font-size: 1rem;
+    margin-bottom: 30px;
+    text-align: center;
+  }
+  .category-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    width: 100%;
+    margin-bottom: 30px;
+  }
+  .cat-card {
+    background: #272727;
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+    border: 2px solid transparent;
+    transition: border 0.2s, transform 0.15s;
+  }
+  .cat-card .icon { font-size: 2rem; margin-bottom: 6px; }
+  .cat-card .name { font-size: 0.95rem; font-weight: 500; }
+  .cat-card .desc { font-size: 0.75rem; color: #888; margin-top: 4px; }
+
+  .btn {
+    padding: 12px 36px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: linear-gradient(135deg, #74c0fc, #a78bfa);
+    color: #161616;
+  }
+  .btn-secondary {
+    background: #272727;
+    color: #fff;
+  }
+  .btn:hover { opacity: 0.85; }
+
+  /* ── HUD ── */
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    background: #272727;
+    border-radius: 10px;
+    padding: 10px 18px;
+    margin-bottom: 18px;
+    font-size: 0.9rem;
+  }
+  #hud .hud-block { display: flex; flex-direction: column; align-items: center; }
+  #hud .hud-label { color: #888; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; }
+  #hud .hud-val { font-size: 1.2rem; font-weight: 700; }
+  #timer-val { color: #f87171; }
+  #score-val { color: #74c0fc; }
+  #level-val { color: #a78bfa; }
+
+  #timer-bar-wrap {
+    width: 100%;
+    height: 6px;
+    background: #333;
+    border-radius: 3px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  #timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #f87171, #fb923c);
+    border-radius: 3px;
+    transition: width 0.1s linear;
+  }
+
+  /* ── Puzzle card ── */
+  #puzzle-card {
+    background: #272727;
+    border-radius: 14px;
+    padding: 28px 24px;
+    width: 100%;
+    text-align: center;
+  }
+  #puzzle-type-badge {
+    display: inline-block;
+    background: #333;
+    border-radius: 20px;
+    padding: 3px 14px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #aaa;
+    margin-bottom: 16px;
+  }
+  #puzzle-question {
+    font-size: 1.5rem;
+    font-weight: 500;
+    margin-bottom: 24px;
+    line-height: 1.4;
+    min-height: 60px;
+  }
+
+  /* multiple choice */
+  #choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .choice-btn {
+    background: #333;
+    color: #fff;
+    border: 2px solid transparent;
+    border-radius: 9px;
+    padding: 12px 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.15s, border 0.15s;
+  }
+  .choice-btn:hover { background: #3a3a3a; border-color: #74c0fc44; }
+  .choice-btn.correct { background: #14532d !important; border-color: #4ade80 !important; }
+  .choice-btn.wrong   { background: #450a0a !important; border-color: #f87171 !important; }
+
+  /* text input */
+  #answer-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  #answer-input {
+    flex: 1;
+    background: #333;
+    border: 2px solid #444;
+    border-radius: 9px;
+    color: #fff;
+    font-size: 1rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border 0.15s;
+  }
+  #answer-input:focus { border-color: #74c0fc; }
+  #answer-input.correct { border-color: #4ade80 !important; background: #14532d; }
+  #answer-input.wrong   { border-color: #f87171 !important; background: #450a0a; }
+
+  /* sequence / drag */
+  #sequence-area {
+    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .seq-tile {
+    background: #3a3a3a;
+    border: 2px solid #555;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s, transform 0.1s;
+  }
+  .seq-tile:hover { background: #444; }
+  .seq-tile.selected { border-color: #74c0fc; background: #1e3a5f; }
+  .seq-tile.placed { opacity: 0.4; pointer-events: none; }
+
+  #seq-answer-display {
+    display: none;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    min-height: 50px;
+  }
+  .seq-slot {
+    background: #222;
+    border: 2px dashed #555;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 1.1rem;
+    min-width: 48px;
+    text-align: center;
+  }
+  .seq-slot.filled { border-style: solid; border-color: #74c0fc; background: #1e3a5f; }
+
+  #feedback {
+    font-size: 0.9rem;
+    min-height: 22px;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+  #feedback.good { color: #4ade80; }
+  #feedback.bad  { color: #f87171; }
+
+  #next-btn { margin-top: 14px; display: none; }
+
+  /* ── Streak ── */
+  #streak-indicator {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    background: #272727;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #fb923c;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* ── Game over ── */
+  #screen-gameover h2 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    background: linear-gradient(135deg, #fb923c, #f87171);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #screen-gameover .go-subtitle { color: #aaa; margin-bottom: 28px; }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    background: #272727;
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin-bottom: 10px;
+    font-size: 1rem;
+  }
+  .stat-row .label { color: #888; }
+  .stat-row .value { font-weight: 700; }
+  #go-score-val { color: #74c0fc; }
+  #go-correct-val { color: #4ade80; }
+  #go-streak-val { color: #fb923c; }
+  #go-level-val { color: #a78bfa; }
+  #screen-gameover .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 22px;
+  }
+
+  /* pop animation */
+  @keyframes pop {
+    0% { transform: scale(0.8); opacity: 0; }
+    70% { transform: scale(1.06); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .pop { animation: pop 0.3s ease forwards; }
+</style>
+</head>
+<body>
+
+<!-- STREAK INDICATOR -->
+<div id="streak-indicator">🔥 <span id="streak-num">0</span> streak!</div>
+
+<!-- TITLE SCREEN -->
+<div id="screen-title" class="active">
+  <h1>Puzzle Quest</h1>
+  <p>Test your logic, math, memory & pattern skills.<br>Answer fast for bonus points!</p>
+  <div class="category-grid">
+    <div class="cat-card"><div class="icon">🧮</div><div class="name">Math</div><div class="desc">Arithmetic & algebra</div></div>
+    <div class="cat-card"><div class="icon">🧩</div><div class="name">Logic</div><div class="desc">Deduction & reasoning</div></div>
+    <div class="cat-card"><div class="icon">🔢</div><div class="name">Sequences</div><div class="desc">Find the pattern</div></div>
+    <div class="cat-card"><div class="icon">📝</div><div class="name">Word Puzzles</div><div class="desc">Anagrams & riddles</div></div>
+  </div>
+  <button class="btn btn-primary" onclick="startGame()">Play Now</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="screen-game">
+  <div id="hud">
+    <div class="hud-block"><span class="hud-label">Score</span><span class="hud-val" id="score-val">0</span></div>
+    <div class="hud-block"><span class="hud-label">Level</span><span class="hud-val" id="level-val">1</span></div>
+    <div class="hud-block"><span class="hud-label">Time</span><span class="hud-val" id="timer-val">20</span></div>
+    <div class="hud-block"><span class="hud-label">Correct</span><span class="hud-val" id="correct-val">0</span></div>
+  </div>
+  <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+
+  <div id="puzzle-card" class="pop">
+    <div id="puzzle-type-badge">—</div>
+    <div id="puzzle-question">Loading…</div>
+
+    <!-- multiple choice -->
+    <div id="choices"></div>
+
+    <!-- text input -->
+    <div id="answer-row">
+      <input id="answer-input" type="text" placeholder="Your answer…" autocomplete="off" autocorrect="off">
+      <button class="btn btn-primary" onclick="submitText()">Go</button>
+    </div>
+
+    <!-- sequence ordering -->
+    <div id="seq-answer-display"></div>
+    <div id="sequence-area"></div>
+
+    <div id="feedback"></div>
+    <button class="btn btn-primary" id="next-btn" onclick="nextPuzzle()">Next →</button>
+  </div>
+</div>
+
+<!-- GAME OVER SCREEN -->
+<div id="screen-gameover">
+  <h2>Game Over</h2>
+  <p class="go-subtitle">Nice run! Here's how you did:</p>
+  <div class="stat-row"><span class="label">Final Score</span><span class="value" id="go-score-val">0</span></div>
+  <div class="stat-row"><span class="label">Correct Answers</span><span class="value" id="go-correct-val">0</span></div>
+  <div class="stat-row"><span class="label">Best Streak</span><span class="value" id="go-streak-val">0</span></div>
+  <div class="stat-row"><span class="label">Level Reached</span><span class="value" id="go-level-val">1</span></div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="startGame()">Play Again</button>
+    <button class="btn btn-secondary" onclick="showTitle()">Menu</button>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let score = 0, level = 1, correct = 0, streak = 0, bestStreak = 0;
+let timeLeft = 20, timerInterval = null, totalTime = 20;
+let currentPuzzle = null, answered = false;
+let seqSelected = [];
+
+// ─── Puzzle Bank ──────────────────────────────────────────────────────────────
+function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+const puzzleGenerators = [
+  // ── Math ──────────────────────────────────────────────────────────────────
+  () => {
+    const ops = ['+', '-', '×'];
+    const op = ops[rnd(0, ops.length - 1)];
+    let a, b, ans;
+    if (op === '+') { a = rnd(10, 80 + level * 10); b = rnd(10, 80 + level * 10); ans = a + b; }
+    else if (op === '-') { a = rnd(20, 100 + level * 10); b = rnd(1, a); ans = a - b; }
+    else { a = rnd(2, 8 + level); b = rnd(2, 8 + level); ans = a * b; }
+    const wrong = () => { let w; do { w = ans + rnd(-15, 15); } while (w === ans || w < 0); return w; };
+    return {
+      type: '🧮 Math', question: `What is ${a} ${op} ${b}?`,
+      mode: 'choice', answer: String(ans),
+      choices: shuffle([String(ans), String(wrong()), String(wrong()), String(wrong())])
+    };
+  },
+  // ── Algebra ───────────────────────────────────────────────────────────────
+  () => {
+    const x = rnd(1, 10 + level);
+    const a = rnd(1, 8), b = rnd(0, 20);
+    const result = a * x + b;
+    const wrong = () => { let w; do { w = x + rnd(-5, 5); } while (w === x || w <= 0); return w; };
+    return {
+      type: '🧮 Math', question: `If ${a}x + ${b} = ${result}, what is x?`,
+      mode: 'choice', answer: String(x),
+      choices: shuffle([String(x), String(wrong()), String(wrong()), String(wrong())])
+    };
+  },
+  // ── Percentage ────────────────────────────────────────────────────────────
+  () => {
+    const pcts = [10, 20, 25, 50, 75];
+    const pct = pcts[rnd(0, pcts.length - 1)];
+    const base = rnd(2, 20) * 10;
+    const ans = (pct / 100) * base;
+    const wrong = () => { let w; do { w = ans + rnd(-20, 20); } while (w === ans || w < 0); return w; };
+    return {
+      type: '🧮 Math', question: `What is ${pct}% of ${base}?`,
+      mode: 'choice', answer: String(ans),
+      choices: shuffle([String(ans), String(wrong()), String(wrong()), String(wrong())])
+    };
+  },
+  // ── Number Sequence ───────────────────────────────────────────────────────
+  () => {
+    const types = ['arith', 'geo', 'square', 'fib'];
+    const t = types[rnd(0, types.length - 1)];
+    let seq = [], ans, rule;
+    if (t === 'arith') {
+      const start = rnd(1, 20), diff = rnd(2, 8 + level);
+      seq = [start, start+diff, start+2*diff, start+3*diff, start+4*diff];
+      ans = start + 5 * diff; rule = `+${diff}`;
+    } else if (t === 'geo') {
+      const start = rnd(1, 5), r = rnd(2, 3);
+      seq = [start, start*r, start*r**2, start*r**3, start*r**4];
+      ans = start * r**5; rule = `×${r}`;
+    } else if (t === 'square') {
+      const offset = rnd(0, 5);
+      seq = [1,4,9,16,25].map(n => n + offset);
+      ans = 36 + offset; rule = 'squares';
+    } else {
+      seq = [1, 1, 2, 3, 5]; ans = 8; rule = 'Fibonacci';
+    }
+    const displayed = seq.slice(0, 5);
+    const wrong = () => { let w; do { w = ans + rnd(-10, 10); } while (w === ans || w <= 0); return w; };
+    return {
+      type: '🔢 Sequence', question: `${displayed.join(', ')}, ?`,
+      mode: 'choice', answer: String(ans),
+      choices: shuffle([String(ans), String(wrong()), String(wrong()), String(wrong())])
+    };
+  },
+  // ── Logic: which is different ─────────────────────────────────────────────
+  () => {
+    const sets = [
+      { items: ['Cat', 'Dog', 'Eagle', 'Rabbit'], odd: 'Eagle', why: 'bird' },
+      { items: ['Red', 'Blue', 'Circle', 'Green'], odd: 'Circle', why: 'shape' },
+      { items: ['2', '4', '7', '8'], odd: '7', why: 'odd number' },
+      { items: ['Apple', 'Banana', 'Carrot', 'Mango'], odd: 'Carrot', why: 'vegetable' },
+      { items: ['Jupiter', 'Mars', 'Moon', 'Saturn'], odd: 'Moon', why: 'not a planet' },
+      { items: ['Piano', 'Guitar', 'Drum', 'Flute', 'Hammer'], odd: 'Hammer', why: 'not an instrument' },
+      { items: ['10', '15', '20', '13', '25'], odd: '13', why: 'not divisible by 5' },
+    ];
+    const s = sets[rnd(0, sets.length - 1)];
+    return {
+      type: '🧩 Logic', question: `Which one doesn't belong?`,
+      mode: 'choice', answer: s.odd,
+      choices: shuffle(s.items.slice(0, 4).includes(s.odd) ? s.items.slice(0, 4) : [s.odd, ...s.items.slice(0, 3)])
+    };
+  },
+  // ── Logic: True/False ─────────────────────────────────────────────────────
+  () => {
+    const stmts = [
+      { q: 'A square is always a rectangle.', a: 'True' },
+      { q: 'All prime numbers are odd.', a: 'False' },
+      { q: '0 is an even number.', a: 'True' },
+      { q: 'The sum of angles in a triangle is 180°.', a: 'True' },
+      { q: 'A negative times a negative is negative.', a: 'False' },
+      { q: 'Every integer is a rational number.', a: 'True' },
+      { q: 'The square root of 144 is 11.', a: 'False' },
+      { q: 'A rhombus always has right angles.', a: 'False' },
+    ];
+    const s = stmts[rnd(0, stmts.length - 1)];
+    return {
+      type: '🧩 Logic', question: s.q,
+      mode: 'choice', answer: s.a, choices: ['True', 'False']
+    };
+  },
+  // ── Word: Anagram ─────────────────────────────────────────────────────────
+  () => {
+    const words = ['PLANET','SILENT','LISTEN','MASTER','STREAM','HEARTS',
+                   'EARTH','LEAST','STALE','TALES','STEAL','TANGLE','LATENT'];
+    const word = words[rnd(0, words.length - 1)];
+    const scrambled = shuffle([...word]).join('');
+    return {
+      type: '📝 Anagram', question: `Unscramble the letters:\n${scrambled}`,
+      mode: 'text', answer: word
+    };
+  },
+  // ── Word: Riddle ──────────────────────────────────────────────────────────
+  () => {
+    const riddles = [
+      { q: "I speak without a mouth and hear without ears. I have no body, but come alive with the wind. What am I?", a: "ECHO", choices: ["ECHO", "WIND", "GHOST", "SONG"] },
+      { q: "The more you take, the more you leave behind. What am I?", a: "FOOTSTEPS", choices: ["FOOTSTEPS", "TIME", "MEMORY", "SHADOW"] },
+      { q: "I have cities, but no houses live there. I have mountains, but no trees. I have water, but no fish. What am I?", a: "MAP", choices: ["MAP", "BOOK", "GLOBE", "DREAM"] },
+      { q: "What has keys but no locks, space but no room, and you can enter but can't go inside?", a: "KEYBOARD", choices: ["KEYBOARD", "PIANO", "DOOR", "SAFE"] },
+      { q: "I'm tall when I'm young, and short when I'm old. What am I?", a: "CANDLE", choices: ["CANDLE", "TREE", "PENCIL", "CHILD"] },
+      { q: "What can travel around the world while staying in a corner?", a: "STAMP", choices: ["STAMP", "COIN", "LETTER", "FLAG"] },
+    ];
+    const r = riddles[rnd(0, riddles.length - 1)];
+    return {
+      type: '📝 Riddle', question: r.q,
+      mode: 'choice', answer: r.a, choices: shuffle(r.choices)
+    };
+  },
+  // ── Pattern: Color sequence ────────────────────────────────────────────────
+  () => {
+    const seqs = [
+      { seq: ['🔴','🔵','🔴','🔵','🔴'], next: '🔵' },
+      { seq: ['🟢','🟢','🔴','🟢','🟢'], next: '🔴' },
+      { seq: ['🔴','🔵','🟢','🔴','🔵'], next: '🟢' },
+      { seq: ['🟡','🟡','🟡','🔵','🟡'], next: '🟡' },
+    ];
+    const s = seqs[rnd(0, seqs.length - 1)];
+    const others = ['🔴','🔵','🟢','🟡','🟠','🟣'].filter(c => c !== s.next);
+    return {
+      type: '🔢 Pattern', question: `What comes next?\n${s.seq.join(' ')} ?`,
+      mode: 'choice', answer: s.next,
+      choices: shuffle([s.next, others[0], others[1], others[2]])
+    };
+  },
+  // ── Order sequence ────────────────────────────────────────────────────────
+  () => {
+    const sets = [
+      { items: ['January','April','July','October'], label: 'months in order' },
+      { items: ['1','2','3','4','5'], label: 'smallest to largest' },
+      { items: ['Monday','Wednesday','Friday','Sunday'], label: 'days in order' },
+    ];
+    const s = sets[rnd(0, sets.length - 1)];
+    return {
+      type: '🔢 Order', question: `Arrange in order (${s.label}):`,
+      mode: 'sequence', answer: s.items.join('|'),
+      seqItems: shuffle(s.items)
+    };
+  },
+];
+
+// ─── Game Flow ────────────────────────────────────────────────────────────────
+function show(id) {
+  ['screen-title','screen-game','screen-gameover'].forEach(s => {
+    document.getElementById(s).classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+}
+
+function showTitle() { show('screen-title'); }
+
+function startGame() {
+  score = 0; level = 1; correct = 0; streak = 0; bestStreak = 0;
+  updateHUD();
+  show('screen-game');
+  nextPuzzle();
+}
+
+function updateHUD() {
+  document.getElementById('score-val').textContent = score;
+  document.getElementById('level-val').textContent = level;
+  document.getElementById('correct-val').textContent = correct;
+}
+
+function nextPuzzle() {
+  answered = false;
+  seqSelected = [];
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').className = '';
+
+  // Pick puzzle, bias toward harder ones at higher levels
+  currentPuzzle = puzzleGenerators[rnd(0, puzzleGenerators.length - 1)]();
+
+  document.getElementById('puzzle-type-badge').textContent = currentPuzzle.type;
+  document.getElementById('puzzle-question').textContent = currentPuzzle.question;
+
+  // Reset UI modes
+  document.getElementById('choices').innerHTML = '';
+  document.getElementById('choices').style.display = 'none';
+  document.getElementById('answer-row').style.display = 'none';
+  document.getElementById('sequence-area').style.display = 'none';
+  document.getElementById('seq-answer-display').style.display = 'none';
+  document.getElementById('answer-input').value = '';
+  document.getElementById('answer-input').className = '';
+
+  if (currentPuzzle.mode === 'choice') {
+    const grid = document.getElementById('choices');
+    grid.style.display = 'grid';
+    grid.style.gridTemplateColumns = currentPuzzle.choices.length === 2 ? '1fr 1fr' : '1fr 1fr';
+    currentPuzzle.choices.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.textContent = c;
+      btn.onclick = () => handleChoice(c, btn);
+      grid.appendChild(btn);
+    });
+  } else if (currentPuzzle.mode === 'text') {
+    document.getElementById('answer-row').style.display = 'flex';
+    document.getElementById('answer-input').focus();
+    document.getElementById('answer-input').onkeydown = e => { if (e.key === 'Enter') submitText(); };
+  } else if (currentPuzzle.mode === 'sequence') {
+    buildSequenceUI();
+  }
+
+  // Animate card
+  const card = document.getElementById('puzzle-card');
+  card.classList.remove('pop');
+  void card.offsetWidth;
+  card.classList.add('pop');
+
+  // Timer — faster at higher levels
+  totalTime = Math.max(8, 20 - (level - 1) * 1.5);
+  timeLeft = totalTime;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(tick, 100);
+}
+
+function tick() {
+  timeLeft = Math.max(0, timeLeft - 0.1);
+  document.getElementById('timer-val').textContent = Math.ceil(timeLeft);
+  document.getElementById('timer-bar').style.width = (timeLeft / totalTime * 100) + '%';
+  if (timeLeft <= 0) {
+    clearInterval(timerInterval);
+    if (!answered) timeOut();
+  }
+}
+
+function timeOut() {
+  answered = true;
+  streak = 0;
+  updateStreakBadge();
+  setFeedback(`⏱ Time's up! Answer: ${currentPuzzle.answer.replace('|', ' → ')}`, false);
+  showAllCorrect();
+  document.getElementById('next-btn').style.display = 'inline-block';
+  checkLevelUp();
+}
+
+function handleChoice(choice, btn) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+  const correct = choice === currentPuzzle.answer;
+  btn.classList.add(correct ? 'correct' : 'wrong');
+  if (!correct) showAllCorrect();
+  resolveAnswer(correct);
+}
+
+function submitText() {
+  if (answered) return;
+  const input = document.getElementById('answer-input');
+  const val = input.value.trim().toUpperCase();
+  if (!val) return;
+  answered = true;
+  clearInterval(timerInterval);
+  const isCorrect = val === currentPuzzle.answer.toUpperCase();
+  input.classList.add(isCorrect ? 'correct' : 'wrong');
+  if (!isCorrect) {
+    setFeedback(`✗ Correct answer: ${currentPuzzle.answer}`, false);
+  }
+  resolveAnswer(isCorrect);
+}
+
+function buildSequenceUI() {
+  const area = document.getElementById('sequence-area');
+  const display = document.getElementById('seq-answer-display');
+  area.style.display = 'flex';
+  display.style.display = 'flex';
+
+  const items = currentPuzzle.seqItems;
+  const slots = items.map(() => {
+    const s = document.createElement('div');
+    s.className = 'seq-slot';
+    display.appendChild(s);
+    return s;
+  });
+
+  items.forEach((item, i) => {
+    const tile = document.createElement('div');
+    tile.className = 'seq-tile';
+    tile.textContent = item;
+    tile.dataset.value = item;
+    tile.onclick = () => {
+      if (answered) return;
+      if (tile.classList.contains('placed')) {
+        // Deselect last placed
+        if (seqSelected[seqSelected.length - 1] === item) {
+          seqSelected.pop();
+          tile.classList.remove('placed');
+          const slot = slots[seqSelected.length];
+          slot.textContent = '';
+          slot.classList.remove('filled');
+        }
+        return;
+      }
+      seqSelected.push(item);
+      tile.classList.add('placed');
+      const slot = slots[seqSelected.length - 1];
+      slot.textContent = item;
+      slot.classList.add('filled');
+      if (seqSelected.length === items.length) {
+        answered = true;
+        clearInterval(timerInterval);
+        const isCorrect = seqSelected.join('|') === currentPuzzle.answer;
+        resolveAnswer(isCorrect);
+        if (!isCorrect) setFeedback(`✗ Correct: ${currentPuzzle.answer.replace(/\|/g, ' → ')}`, false);
+      }
+    };
+    area.appendChild(tile);
+  });
+}
+
+function resolveAnswer(isCorrect) {
+  if (isCorrect) {
+    const timeBonus = Math.floor(timeLeft * 2);
+    const pts = 100 + timeBonus + (streak * 20);
+    score += pts;
+    correct++;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+    setFeedback(`✓ +${pts} pts${streak > 1 ? ` (${streak}× streak!)` : ''}`, true);
+    updateStreakBadge();
+  } else {
+    streak = 0;
+    updateStreakBadge();
+  }
+  updateHUD();
+  checkLevelUp();
+  document.getElementById('next-btn').style.display = 'inline-block';
+
+  // After 8 correct answers game ends (one "round")
+  if (correct >= 10 + level * 2) {
+    setTimeout(gameOver, 1200);
+  }
+}
+
+function checkLevelUp() {
+  const newLevel = Math.floor(correct / 5) + 1;
+  if (newLevel > level) {
+    level = newLevel;
+    setFeedback(`🎉 Level Up! Now Level ${level}`, true);
+    updateHUD();
+  }
+}
+
+function showAllCorrect() {
+  if (currentPuzzle.mode === 'choice') {
+    document.querySelectorAll('.choice-btn').forEach(btn => {
+      if (btn.textContent === currentPuzzle.answer) btn.classList.add('correct');
+    });
+  }
+}
+
+function setFeedback(msg, good) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = good ? 'good' : 'bad';
+}
+
+function updateStreakBadge() {
+  const badge = document.getElementById('streak-indicator');
+  document.getElementById('streak-num').textContent = streak;
+  badge.style.opacity = streak >= 3 ? '1' : '0';
+}
+
+function gameOver() {
+  clearInterval(timerInterval);
+  document.getElementById('go-score-val').textContent = score;
+  document.getElementById('go-correct-val').textContent = correct;
+  document.getElementById('go-streak-val').textContent = bestStreak;
+  document.getElementById('go-level-val').textContent = level;
+  show('screen-gameover');
+}
+</script>
+</body>
+</html>
